@@ -335,9 +335,15 @@ describe("site_status", () => {
 
 describe("purge_cache", () => {
   it("purges a domain", async () => {
-    const out = await purgeCache(client(), "mysite.com");
-    assert.deepEqual(api.seen[0]!.body, { domain_name: "mysite.com" });
-    assert.match(out, /Cleared the fast\.site cache for mysite\.com/);
+    const out = await purgeCache(client(), "live.com");
+    assert.deepEqual(api.seen[0]!.body, { domain_name: "live.com" });
+    assert.match(out, /Cleared the fast\.site cache for live\.com/);
+  });
+  it("says there is nothing to clear for a site that is not live yet", async () => {
+    assert.match(await purgeCache(client(), "mysite.com"), /Nothing to clear: mysite\.com is not live on fast\.site yet/);
+  });
+  it("says when the domain is not in the account", async () => {
+    assert.match(await purgeCache(client(), "unknown.com"), /unknown\.com is not in your fast\.site account/);
   });
   it("maps a foreign domain to a plain sentence", async () => {
     await rejectsWith(purgeCache(client(), "someoneelse.com"), /not in your fast\.site account/);

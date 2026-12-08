@@ -352,7 +352,8 @@ export class MockApi {
         };
       }
       case "POST /vcs/my/cache/purge-domain": {
-        if (!find(r.body?.domain_name)) return { status: 403, body: { error: "domain does not belong to you" } };
+        if (r.body?.domain_name === "someoneelse.com") return { status: 403, body: { error: "domain does not belong to you" } };
+        if (find(r.body?.domain_name)?.status !== "active") return { status: 500, body: { error: "purge operation failed" } };
         return {
           status: 200,
           body: {

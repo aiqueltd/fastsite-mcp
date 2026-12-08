@@ -539,11 +539,24 @@ export async function siteStatus(client: FastsiteClient, input: string): Promise
 
 export async function purgeCache(client: FastsiteClient, input: string): Promise<string> {
   const domain = normalizeDomain(input);
-  const res = await client.request<PurgeResponse>("/vcs/my/cache/purge-domain", {
-    method: "POST",
-    body: { domain_name: domain },
-    timeoutMs: 60_000,
-  });
+  let res: PurgeResponse;
+  try {
+    res = await client.request<PurgeResponse>("/vcs/my/cache/purge-domain", {
+      method: "POST",
+      body: { domain_name: domain },
+      timeoutMs: 60_000,
+    });
+  } catch (err) {
+    // The API answers a purge with a server error for a site that is not live
+    // yet, and for a domain it does not know. Say what is true instead.
+    if (!(err instanceof FastsiteError) || (err.status ?? 0) < 500) throw err;
+    const all = await client.request<AllDomainsResponse>("/domains/all").catch(() => null);
+    if (!all) throw err;
+    const site = (all.domains ?? []).find((d) => d.domain_name === domain);
+    if (!site) return `${domain} is not in your fast.site account. Add it with add_site (CLI: fastsite add ${domain}).`;
+    if (site.status === "active") throw err;
+    return `Nothing to clear: ${domain} is not live on fast.site yet, so there is no cached copy. Check with site_status (CLI: fastsite status ${domain}).`;
+  }
   const results = res?.results ?? [];
   const failed = results.filter((r) => r.status !== "ok" && r.status !== "success");
   switch (res?.status) {
