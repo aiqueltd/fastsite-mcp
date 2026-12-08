@@ -1,0 +1,58 @@
+{
+  "name": "fastsite-mcp",
+  "version": "0.1.0",
+  "description": "MCP server and CLI that checks a website's speed and launch readiness (SEO, crawlers, exposed keys) and plans code fixes; plus fast.site account tools.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "website speed",
+    "pagespeed",
+    "lighthouse",
+    "core web vitals",
+    "seo",
+    "launch checklist",
+    "robots.txt",
+    "sitemap",
+    "claude-code",
+    "cursor",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "FAST SaaS Limited",
+  "homepage": "https://fast.site/mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aiqueltd/fastsite-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aiqueltd/fastsite-mcp/issues"
+  },
+  "type": "module",
+  "bin": {
+    "fastsite": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "!dist/test",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "prepare": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "^7.0.2"
+  }
+}

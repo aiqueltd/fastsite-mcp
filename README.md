@@ -1,0 +1,127 @@
+# fastsite
+
+An MCP server and command-line tool that checks a website's speed and launch readiness and turns the findings into a list of code changes your AI coding assistant (Claude Code, Cursor) can make. With a [fast.site](https://fast.site) account it can also add your site to fast.site, check its DNS setup and clear its cache.
+
+## Tools
+
+### No account needed
+
+| Tool           | CLI                                   | What it does                                                                                                                                                                                                                                       |
+| -------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_site`   | `fastsite check <url>`                | Google PageSpeed lab scan: speed, SEO, accessibility and best-practice scores for mobile and desktop, and what holds the speed score down.                                                                                                          |
+| `launch_check` | `fastsite launch-check <url>`         | Reads the site the way a crawler without JavaScript does: HTTPS, text readable without JavaScript, title, description, link preview, sitemap, robots.txt, AI crawlers allowed, a real 404 for missing pages, no `noindex`, no secret keys in the page. |
+| `fix_plan`     | `fastsite fix-plan <url> [--stack s]` | Runs both checks and returns numbered code changes, most important first, with the files they usually live in for your stack.                                                                                                                      |
+| `launch_prompt` (tool and prompt) | `fastsite launch-prompt [url]` | A ready-made message to paste into an AI site builder such as Lovable or Bolt so it prepares the site for launch: titles, link previews, sitemap and robots.txt, real links, images, the 404 page and exposed secret keys. Works offline. If your assistant works in the site's code itself, use `fix_plan` instead. |
+
+#### Launch prompt for Lovable, Bolt and other AI builders
+
+If your site lives in an AI site builder, get the launch prompt with your address filled in and paste it into the builder's chat:
+
+```sh
+fastsite launch-prompt mysite.com
+```
+
+In Claude Code or Cursor, ask *"Use fastsite to give me the launch prompt for mysite.com"*, or use the `launch_prompt` prompt in clients that list MCP prompts. Without an address the prompt keeps `https://www.example.com`; replace it with yours before pasting.
+
+### With a fast.site account
+
+| Tool          | CLI                        | What it does                                                                    |
+| ------------- | -------------------------- | ------------------------------------------------------------------------------- |
+| `list_sites`  | `fastsite sites`           | Lists the sites in your account and whether each is live or waiting for DNS.    |
+| `add_site`    | `fastsite add <domain>`    | Adds a site and shows the DNS change you need to make.                          |
+| `site_status` | `fastsite status <domain>` | Says whether the domain points to fast.site yet, and what is still missing.     |
+| `purge_cache` | `fastsite purge <domain>`  | Clears fast.site's cached copy of a site, for example right after a deploy.     |
+
+fast.site keeps copies of your pages on servers close to your visitors, converts images to WebP on plans with image optimization, handles HTTPS, and filters attacks and spam bots while letting real visitors and search engines through. You point your domain at it; your hosting stays where it is.
+
+## Install
+
+You need [Node.js](https://nodejs.org) 20 or newer.
+
+### Claude Code
+
+```sh
+claude mcp add fastsite --scope user -- npx -y fastsite-mcp mcp
+```
+
+Restart Claude Code and ask, inside your site's repository: *"Use fastsite to make a fix plan for https://mysite.com."*
+
+### Cursor
+
+Open **Cursor Settings → MCP → Add new global MCP server** (this edits `~/.cursor/mcp.json`) and add:
+
+```json
+{
+  "mcpServers": {
+    "fastsite": {
+      "command": "npx",
+      "args": ["-y", "fastsite-mcp", "mcp"]
+    }
+  }
+}
+```
+
+### Command line
+
+The npm package is `fastsite-mcp`; the command it installs is `fastsite`.
+
+```sh
+npm install -g fastsite-mcp
+fastsite check https://example.com
+```
+
+### From source
+
+```sh
+git clone https://github.com/aiqueltd/fastsite-mcp.git
+cd fastsite-mcp
+npm install          # also builds dist/
+npm link             # optional: puts the `fastsite` command on your PATH
+```
+
+## How the checks work
+
+The code in this repository is open. The scans themselves run on fast.site's hosted API: `check_site` asks it to run a Google PageSpeed test, and `launch_check` asks it to fetch your public pages, `robots.txt`, `sitemap.xml`, a made-up address (to test the 404) and your same-site script files. `fix_plan` calls both and does the rest on your machine.
+
+- **What is sent:** the URL you check. Nothing from your codebase is sent; `fix_plan` builds its steps locally from the two results and the stack name you pass.
+- **Rate limits:** about 5 new speed scans and 10 new launch checks per 10 minutes from one network, plus a daily ceiling on the service. Launch check results are kept for an hour; pass `recheck: true` (CLI `--recheck`) after you redeploy.
+- **Secret keys:** when the launch check finds a key in your public code, it returns only the kind of key, the file and its first 6 characters. Treat any key it finds as public: revoke it at the provider and create a new one.
+- **What it does not see:** pages behind a login, and content that only appears after JavaScript runs.
+- The fix plan's steps are suggestions. Your assistant should show them to you and change code only with your consent.
+
+## fast.site account
+
+1. Sign in at [fast.site](https://fast.site) and open **Settings → API Keys**: <https://fast.site/dashboard/settings?tab=apiKeys>
+2. Create a key (it starts with `fst_` and is shown once).
+3. Run `fastsite login` and paste it. It is not shown on screen.
+
+**Where the key is stored:** `~/.config/fastsite/config.json` (or `$XDG_CONFIG_HOME/fastsite/config.json`), created with file mode 0600 so only your user can read it. `FASTSITE_API_KEY` overrides it. The key is sent only in the `Authorization` header of requests to the fast.site API. Treat it like a password: don't paste it into a chat or commit it. If it leaks, revoke it on the same settings page.
+
+**What the account tools will not do:** they never pay for anything, create accounts or accept terms, and they cannot change your DNS. Adding a site gives you the exact DNS change to make at your registrar; the site goes live on fast.site only after you make it.
+
+**Free trial: you are asked first.** If your account can still start fast.site's free trial, the first `add_site` call adds nothing and returns the offer. Your assistant must ask you; say yes and it calls again with `start_trial: true` (CLI `--trial`), say no and it uses `no_trial: true` (CLI `--no-trial`). The trial's days start when the site goes live on fast.site. Without a trial the site is connected but not sped up until you choose a plan in the dashboard. Adding a site never charges anything.
+
+## Settings
+
+| Variable           | What it does                                                        |
+| ------------------ | ------------------------------------------------------------------- |
+| `FASTSITE_API_KEY` | Uses this key instead of the one saved by `fastsite login`.         |
+| `FASTSITE_API_URL` | Talks to another fast.site API (default `https://api.fast.site`).   |
+
+## Development
+
+```sh
+npm run build      # compile TypeScript to dist/
+npm run typecheck
+npm test           # build, then run the tests against a local mock API (no network)
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Security
+
+Please report security issues privately; see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)
