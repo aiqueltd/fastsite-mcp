@@ -68,9 +68,9 @@ describe("check_site", () => {
 });
 
 describe("auth", () => {
-  it("tells the user to create a key when none is set, without calling the API", async () => {
-    await rejectsWith(listSites(client(null)), /No fast\.site API key is set.*dashboard\/settings\?tab=apiKeys/);
-    await rejectsWith(addSite(client(null), "new.com"), /No fast\.site API key/);
+  it("tells the user to connect an account when no key is set, without calling the API", async () => {
+    await rejectsWith(listSites(client(null)), /No fast\.site account is connected\. Run `fastsite login`.*connect_account/);
+    await rejectsWith(addSite(client(null), "new.com"), /No fast\.site account is connected/);
     assert.equal(api.seen.length, 0);
   });
 

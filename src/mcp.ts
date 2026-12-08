@@ -2,20 +2,50 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { FastsiteClient, FastsiteError } from "./api.js";
-import { API_KEYS_PAGE, loadSettings } from "./config.js";
+import { FastsiteClient, FastsiteError, NO_KEY_CODE } from "./api.js";
+import { loadSettings, saveApiKey } from "./config.js";
+import { type SignIn, openBrowser, startSignIn, waitForApproval } from "./connect.js";
 import { STACKS, fixPlan } from "./fixplan.js";
 import { launchPrompt } from "./launchprompt.js";
 import { PLANS, SETUP_TYPES, addSite, checkSite, launchCheck, listSites, purgeCache, siteStatus } from "./ops.js";
 import { VERSION } from "./version.js";
 
 const KEY_NOTE =
-  `Needs a fast.site API key (the site owner creates one in the fast.site dashboard at ${API_KEYS_PAGE} and runs \`fastsite login\`); ` +
-  "without one the tool says so.";
+  "Needs the user's fast.site account to be connected (the connect_account tool, or `fastsite login` on the command line); " +
+  "without it the tool says so.";
 const DNS_NOTE =
   "fast.site cannot change DNS: the site owner makes DNS changes themselves at their domain registrar or DNS provider.";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+
+// The browser sign-in this server is waiting on, if any. One at a time: a
+// second connect_account call reports this one instead of starting another.
+let pendingSignIn: SignIn | undefined;
+// How the last sign-in ended, when it did not connect; told once.
+let lastSignInProblem: string | undefined;
+
+function pendingText(s: SignIn): string {
+  const minutes = Math.max(1, Math.round((s.expiresAt - Date.now()) / 60_000));
+  return (
+    `A sign-in is waiting for the user's approval. Show the user this link and code:\n\n` +
+    `Link: ${s.verificationUrl}\nCode: ${s.userCode}\n\n` +
+    "Nothing is connected until the user opens the link, checks that the page shows the same code, and approves it in the browser. " +
+    `The link expires in about ${minutes} minute${minutes === 1 ? "" : "s"}.`
+  );
+}
+
+function noKeyText(): string {
+  if (pendingSignIn && Date.now() < pendingSignIn.expiresAt) {
+    return "No fast.site account is connected yet. " + pendingText(pendingSignIn);
+  }
+  const problem = lastSignInProblem ? lastSignInProblem + " " : "";
+  lastSignInProblem = undefined;
+  return (
+    problem +
+    "No fast.site account is connected. Call the connect_account tool to sign in through the browser " +
+    "(on the command line: `fastsite login`), or set FASTSITE_API_KEY."
+  );
+}
 
 async function run(fn: (client: FastsiteClient) => Promise<string>): Promise<ToolResult> {
   try {
@@ -23,9 +53,60 @@ async function run(fn: (client: FastsiteClient) => Promise<string>): Promise<Too
     return { content: [{ type: "text", text: await fn(client) }] };
   } catch (err) {
     const text =
-      err instanceof FastsiteError ? err.message : "Something went wrong talking to fast.site. Please try again.";
+      err instanceof FastsiteError
+        ? err.code === NO_KEY_CODE
+          ? noKeyText()
+          : err.message
+        : "Something went wrong talking to fast.site. Please try again.";
     return { content: [{ type: "text", text }], isError: true };
   }
+}
+
+async function connectAccount(reconnect: boolean): Promise<string> {
+  if (pendingSignIn && Date.now() < pendingSignIn.expiresAt) {
+    return "A sign-in was already started; no new one was made. " + pendingText(pendingSignIn);
+  }
+  const settings = await loadSettings();
+  if (process.env.FASTSITE_API_KEY?.trim()) {
+    return (
+      "This server uses the API key in the FASTSITE_API_KEY environment variable, so a browser sign-in would not change anything. " +
+      "To use a different account, the user changes or removes FASTSITE_API_KEY in the MCP server settings."
+    );
+  }
+  if (settings.apiKey && !reconnect) {
+    return (
+      "A fast.site account is already connected (a saved API key). The account tools use it. " +
+      "If it stopped working or the user wants another account, call connect_account again with reconnect: true."
+    );
+  }
+
+  const client = new FastsiteClient({ apiUrl: settings.apiUrl });
+  const signIn = await startSignIn(client, settings.apiUrl);
+  pendingSignIn = signIn;
+  lastSignInProblem = undefined;
+  const opened = await openBrowser(signIn.verificationUrl);
+
+  // Wait in the background; account tools keep saying "not connected" until
+  // the key is saved. The key goes only to the config file, never into a reply.
+  void waitForApproval(client, signIn, { keepAlive: false })
+    .then(async (key) => {
+      await saveApiKey(key);
+    })
+    .catch((err: unknown) => {
+      lastSignInProblem =
+        err instanceof FastsiteError ? err.message : "The sign-in did not finish.";
+    })
+    .finally(() => {
+      if (pendingSignIn === signIn) pendingSignIn = undefined;
+    });
+
+  return (
+    (opened
+      ? "Opened the fast.site sign-in page in the user's browser. "
+      : "Could not open a browser on this machine, so the user needs to open the link themselves (any device works). ") +
+    pendingText(signIn) +
+    " After the user approves, the account tools (list_sites, add_site, site_status, purge_cache) work; call one to check."
+  );
 }
 
 export function buildServer(): McpServer {
@@ -150,6 +231,27 @@ export function buildServer(): McpServer {
         messages: [{ role: "user", content: { type: "text", text } }],
       };
     },
+  );
+
+  server.registerTool(
+    "connect_account",
+    {
+      title: "Connect a fast.site account",
+      description:
+        "Connects this server to the user's fast.site account through a browser sign-in, so the account tools can be used. " +
+        "It opens the fast.site dashboard in the user's browser when it can and returns a link and a short code. " +
+        "Show the link and the code to the user: nothing is connected until the user approves the request in the browser while signed in to fast.site. " +
+        "Then the server finishes the connection on its own (within 10 minutes) and saves the key on this machine; it never returns the key. " +
+        "Only call it when the user wants to use their fast.site account.",
+      inputSchema: {
+        reconnect: z
+          .boolean()
+          .default(false)
+          .describe("Set true to sign in again even though an account is already connected, for example when the saved key stopped working."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    ({ reconnect }) => run(() => connectAccount(reconnect)),
   );
 
   server.registerTool(

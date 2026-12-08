@@ -25,12 +25,13 @@ In Claude Code or Cursor, ask *"Use fastsite to give me the launch prompt for my
 
 ### With a fast.site account
 
-| Tool          | CLI                        | What it does                                                                    |
-| ------------- | -------------------------- | ------------------------------------------------------------------------------- |
-| `list_sites`  | `fastsite sites`           | Lists the sites in your account and whether each is live or waiting for DNS.    |
-| `add_site`    | `fastsite add <domain>`    | Adds a site and shows the DNS change you need to make.                          |
-| `site_status` | `fastsite status <domain>` | Says whether the domain points to fast.site yet, and what is still missing.     |
-| `purge_cache` | `fastsite purge <domain>`  | Clears fast.site's cached copy of a site, for example right after a deploy.     |
+| Tool              | CLI                        | What it does                                                                    |
+| ----------------- | -------------------------- | ------------------------------------------------------------------------------- |
+| `connect_account` | `fastsite login`           | Connects your fast.site account: you approve the sign-in in your browser.       |
+| `list_sites`      | `fastsite sites`           | Lists the sites in your account and whether each is live or waiting for DNS.    |
+| `add_site`        | `fastsite add <domain>`    | Adds a site and shows the DNS change you need to make.                          |
+| `site_status`     | `fastsite status <domain>` | Says whether the domain points to fast.site yet, and what is still missing.     |
+| `purge_cache`     | `fastsite purge <domain>`  | Clears fast.site's cached copy of a site, for example right after a deploy.     |
 
 fast.site keeps copies of your pages on servers close to your visitors, converts images to WebP on plans with image optimization, handles HTTPS, and filters attacks and spam bots while letting real visitors and search engines through. You point your domain at it; your hosting stays where it is.
 
@@ -91,11 +92,13 @@ The code in this repository is open. The scans themselves run on fast.site's hos
 
 ## fast.site account
 
-1. Sign in at [fast.site](https://fast.site) and open **Settings → API Keys**: <https://fast.site/dashboard/settings?tab=apiKeys>
-2. Create a key (it starts with `fst_` and is shown once).
-3. Run `fastsite login` and paste it. It is not shown on screen.
+Run `fastsite login`, or ask your assistant to *"connect my fast.site account"* (the `connect_account` tool). It opens the fast.site dashboard in your browser and shows a code such as `WXYZ-2345`. Sign in, check that the page shows the same code, and click **Approve**. Nothing is connected until you do. If no browser opens (over SSH, for example), open the printed link on any device.
 
-**Where the key is stored:** `~/.config/fastsite/config.json` (or `$XDG_CONFIG_HOME/fastsite/config.json`), created with file mode 0600 so only your user can read it. `FASTSITE_API_KEY` overrides it. The key is sent only in the `Authorization` header of requests to the fast.site API. Treat it like a password: don't paste it into a chat or commit it. If it leaks, revoke it on the same settings page.
+The request expires after 10 minutes and works once. Only approve a request you started yourself: approving gives whoever started it access to your account.
+
+Approving creates an API key named `fastsite-mcp on <your computer>` under **Settings → API Keys** (<https://fast.site/dashboard/settings?tab=apiKeys>), where you can revoke it. To paste a key you created there instead, run `fastsite login --key` (the key is not shown on screen).
+
+**Where the key is stored:** `~/.config/fastsite/config.json` (or `$XDG_CONFIG_HOME/fastsite/config.json`), created with file mode 0600 so only your user can read it. `FASTSITE_API_KEY` overrides it. The key is never printed and never returned to your assistant; it is sent only in the `Authorization` header of requests to the fast.site API. Treat it like a password: don't paste it into a chat or commit it. If it leaks, revoke it on the same settings page.
 
 **What the account tools will not do:** they never pay for anything, create accounts or accept terms, and they cannot change your DNS. Adding a site gives you the exact DNS change to make at your registrar; the site goes live on fast.site only after you make it.
 
@@ -107,6 +110,7 @@ The code in this repository is open. The scans themselves run on fast.site's hos
 | ------------------ | ------------------------------------------------------------------- |
 | `FASTSITE_API_KEY` | Uses this key instead of the one saved by `fastsite login`.         |
 | `FASTSITE_API_URL` | Talks to another fast.site API (default `https://api.fast.site`).   |
+| `FASTSITE_BROWSER` | Program that opens the sign-in page; `none` never opens one.        |
 
 ## Development
 

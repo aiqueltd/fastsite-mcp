@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { FastsiteClient, FastsiteError } from "./api.js";
-import { API_KEYS_PAGE, loadSettings, looksLikeApiKey, saveApiKey } from "./config.js";
+import { API_KEYS_PAGE, type Settings, loadSettings, looksLikeApiKey, saveApiKey } from "./config.js";
+import { openBrowser, startSignIn, waitForApproval } from "./connect.js";
 import { STACKS, type Stack, fixPlan } from "./fixplan.js";
 import { launchPrompt } from "./launchprompt.js";
 import { PLANS, SETUP_TYPES, type Plan, type SetupType, addSite, checkSite, launchCheck, listSites, purgeCache, siteStatus } from "./ops.js";
@@ -16,7 +17,10 @@ Usage:
       --stack <name>                  ${STACKS.join("|")} (default other)
   fastsite launch-prompt [url]  A message to paste into an AI site builder (Lovable, Bolt) to prepare
                                 the site for launch (no key needed, works offline)
-  fastsite login [api-key]      Save your API key (or pipe it in: fastsite login < key.txt)
+  fastsite login                Connect your fast.site account: approve the sign-in in your browser
+      --no-browser                    Print the sign-in address without trying to open a browser
+      --key                           Paste an API key from the dashboard instead (or pipe it in:
+                                      fastsite login --key < key.txt)
   fastsite sites                List the sites in your account
   fastsite add <domain>         Add a site and show the DNS change to make
       --plan essential|growth|scale   Plan to note for later billing (default growth; nothing is charged)
@@ -29,11 +33,12 @@ Usage:
   fastsite purge <domain>       Clear the fast.site cache for a site
   fastsite mcp                  Run as an MCP server over stdio (for Claude Code, Cursor, ...)
 
-Create an API key in the fast.site dashboard: ${API_KEYS_PAGE}
-Environment: FASTSITE_API_KEY overrides the saved key; FASTSITE_API_URL overrides https://api.fast.site.`;
+API keys are listed (and can be revoked) in the fast.site dashboard: ${API_KEYS_PAGE}
+Environment: FASTSITE_API_KEY overrides the saved key; FASTSITE_API_URL overrides https://api.fast.site;
+FASTSITE_BROWSER names the program that opens the sign-in page ("none" to never open one).`;
 
 // Flags that never take a value, so `--trial mysite.com` keeps the domain positional.
-const BOOLEAN_FLAGS = new Set(["trial", "no-trial", "recheck", "help", "version"]);
+const BOOLEAN_FLAGS = new Set(["trial", "no-trial", "recheck", "help", "version", "key", "no-browser"]);
 
 function parseArgs(argv: string[]): { positional: string[]; flags: Record<string, string> } {
   const positional: string[] = [];
@@ -94,11 +99,12 @@ async function readSecretFromStdin(): Promise<string> {
   });
 }
 
-async function login(keyArg: string | undefined): Promise<string> {
+async function loginWithKey(keyArg: string | undefined): Promise<string> {
   const key = (keyArg ?? (await readSecretFromStdin())).trim();
   if (!looksLikeApiKey(key)) {
     throw new FastsiteError(
-      `That does not look like a fast.site API key (they start with "fst_"). Create one at ${API_KEYS_PAGE}.`,
+      `That does not look like a fast.site API key (they start with "fst_"). Create one at ${API_KEYS_PAGE}, ` +
+        "or run `fastsite login` without --key to sign in through your browser.",
     );
   }
   const path = await saveApiKey(key);
@@ -111,6 +117,30 @@ async function login(keyArg: string | undefined): Promise<string> {
   } catch (err) {
     lines.push(err instanceof FastsiteError ? `Warning: ${err.message}` : "Warning: could not check the key with fast.site.");
   }
+  return lines.join("\n");
+}
+
+/** The browser sign-in: progress goes to stderr, the result to stdout. The key is never printed. */
+async function loginWithBrowser(settings: Settings, tryBrowser: boolean): Promise<string> {
+  const client = new FastsiteClient({ apiUrl: settings.apiUrl });
+  const signIn = await startSignIn(client, settings.apiUrl);
+  process.stderr.write(
+    "To connect fastsite to your fast.site account, open this page and approve the request:\n\n" +
+      `  ${signIn.verificationUrl}\n\n` +
+      `Check that the page shows the code ${signIn.userCode}. Only approve a request you started yourself.\n`,
+  );
+  const opened = tryBrowser && (await openBrowser(signIn.verificationUrl));
+  process.stderr.write(
+    (opened ? "Opened the page in your browser." : "Open the page above in a browser on any device.") +
+      ` Waiting for approval (the request expires in ${Math.max(1, Math.round((signIn.expiresAt - Date.now()) / 60_000))} minutes)...\n`,
+  );
+  const key = await waitForApproval(client, signIn, { keepAlive: true });
+  const path = await saveApiKey(key);
+  const lines = [
+    "Connected to your fast.site account.",
+    `Saved a new API key to ${path} (only you can read it). It is listed under Settings, API keys as "fastsite-mcp on <this computer>", where you can revoke it.`,
+  ];
+  if (process.env.FASTSITE_API_KEY) lines.push("Note: FASTSITE_API_KEY is set in your environment and is used instead of the saved key.");
   return lines.join("\n");
 }
 
@@ -152,7 +182,11 @@ async function main(argv: string[]): Promise<number> {
       break;
     }
     case "login":
-      out = await login(arg);
+      // A key given on the command line keeps working as before.
+      out =
+        flags.key || arg
+          ? await loginWithKey(arg ?? (flags.key && flags.key !== "true" ? flags.key : undefined))
+          : await loginWithBrowser(await loadSettings(), !flags["no-browser"]);
       break;
     case "sites":
     case "list":

@@ -2,7 +2,18 @@
 // shapes the real API returns, so the client is tested against them.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+
+/** A stand-in browser: a script that records the address it was asked to open. */
+export function fakeBrowser(dir: string): { path: string; opened: () => string[] } {
+  const path = join(dir, "open-browser.sh");
+  const log = join(dir, "opened.txt");
+  writeFileSync(path, `#!/bin/sh\nprintf '%s\\n' "$@" >> '${log}'\n`);
+  chmodSync(path, 0o755);
+  return { path, opened: () => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : []) };
+}
 
 export const GOOD_KEY = "fst_testkeytestkeytestkeytestkeytestkey123";
 
@@ -163,6 +174,23 @@ export const MIXED_LAUNCH = {
   }),
 };
 
+/** How the mock's browser sign-in ends after `pollsBeforeDecision` pending polls. */
+export type CliAuthOutcome = "approve" | "deny" | "expire" | "never";
+
+export class CliAuthState {
+  outcome: CliAuthOutcome = "approve";
+  pollsBeforeDecision = 1;
+  expiresIn = 600;
+  interval = 1;
+  /** Replaces verification_url in the start answer (to test URL checks). */
+  verificationUrl?: string;
+  starts = 0;
+  polls = 0;
+  deviceCode = "";
+  userCode = "WXYZ-2345";
+  pickedUp = false;
+}
+
 export class MockApi {
   readonly seen: Seen[] = [];
   private server: Server;
@@ -178,8 +206,10 @@ export class MockApi {
   launchCheckDeployed = true;
   launchBody: unknown = SAMPLE_LAUNCH;
   scanBody: unknown = SAMPLE_SCAN;
+  cliAuth = new CliAuthState();
 
   reset() {
+    this.cliAuth = new CliAuthState();
     this.launchBody = SAMPLE_LAUNCH;
     this.scanBody = SAMPLE_SCAN;
     this.seen.length = 0;
@@ -225,6 +255,44 @@ export class MockApi {
     res.end(JSON.stringify(reply.body));
   }
 
+  // The real API's /cli-auth shapes (internal/handlers/cli_auth_handler.go).
+  private cliAuthStart(r: Seen): Reply {
+    const a = this.cliAuth;
+    if (!r.body?.client_name) return { status: 400, body: { error: "client_name is required", code: "CLI_AUTH_INVALID_REQUEST" } };
+    a.starts++;
+    a.polls = 0;
+    a.pickedUp = false;
+    a.deviceCode = `device-code-${a.starts}-abcdefghijklmnopqrstuvwxyz0123456789`;
+    return {
+      status: 200,
+      body: {
+        device_code: a.deviceCode,
+        user_code: a.userCode,
+        verification_url: a.verificationUrl ?? `${this.url}/dashboard/connect-cli?code=${a.userCode}`,
+        expires_in: a.expiresIn,
+        interval: a.interval,
+      },
+    };
+  }
+
+  private cliAuthToken(r: Seen): Reply {
+    const a = this.cliAuth;
+    const gone = { status: 410, body: { error: "The sign-in request expired or was already used. Start again.", code: "CLI_AUTH_EXPIRED" } };
+    if (!r.body?.device_code) return { status: 400, body: { error: "device_code is required" } };
+    if (r.body.device_code !== a.deviceCode || a.pickedUp) return gone;
+    a.polls++;
+    if (a.polls <= a.pollsBeforeDecision || a.outcome === "never") return { status: 202, body: { status: "pending" } };
+    a.pickedUp = true;
+    switch (a.outcome) {
+      case "approve":
+        return { status: 200, body: { status: "approved", api_key: GOOD_KEY } };
+      case "deny":
+        return { status: 403, body: { status: "denied", error: "The sign-in was denied in the dashboard.", code: "CLI_AUTH_DENIED" } };
+      default:
+        return gone;
+    }
+  }
+
   private route(r: Seen): Reply {
     if (r.path === "/speed/page-analyze") {
       if (!r.query.url) return { status: 400, body: { error: "url query parameter is required" } };
@@ -236,6 +304,8 @@ export class MockApi {
       if (!r.query.url) return { status: 400, body: { error: "url query parameter is required" } };
       return { status: 200, body: this.launchBody };
     }
+    if (r.method === "POST" && r.path === "/cli-auth/start") return this.cliAuthStart(r);
+    if (r.method === "POST" && r.path === "/cli-auth/token") return this.cliAuthToken(r);
     // Everything else needs an API key.
     if (!r.auth) return { status: 401, body: { error: "missing authorization token" } };
     if (r.auth !== `Bearer ${GOOD_KEY}`) return { status: 401, body: { error: "invalid token" } };

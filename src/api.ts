@@ -1,4 +1,4 @@
-import { API_KEYS_PAGE, type Settings } from "./config.js";
+import type { Settings } from "./config.js";
 import { VERSION } from "./version.js";
 
 /** An error whose message is a plain sentence fit to show the site owner. */
@@ -13,10 +13,15 @@ export class FastsiteError extends Error {
   }
 }
 
+export const NO_KEY_CODE = "NO_API_KEY";
+
 export const NO_KEY_MESSAGE =
-  "No fast.site API key is set. Sign in to the fast.site dashboard, create an API key at " +
-  API_KEYS_PAGE +
-  ", then run `fastsite login` (or set FASTSITE_API_KEY).";
+  "No fast.site account is connected. Run `fastsite login` to sign in through your browser " +
+  "(in an AI assistant, use the connect_account tool), or set FASTSITE_API_KEY.";
+
+export function noKeyError(): FastsiteError {
+  return new FastsiteError(NO_KEY_MESSAGE, undefined, NO_KEY_CODE);
+}
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH";
@@ -35,7 +40,7 @@ export class FastsiteClient {
 
   async request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     const { method = "GET", query, body, auth = true, timeoutMs = 60_000 } = opts;
-    if (auth && !this.settings.apiKey) throw new FastsiteError(NO_KEY_MESSAGE);
+    if (auth && !this.settings.apiKey) throw noKeyError();
 
     const url = new URL(this.settings.apiUrl + path);
     for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, v);
@@ -87,9 +92,8 @@ function toFastsiteError(status: number, data: unknown, retryAfter: string | nul
   switch (status) {
     case 401:
       return new FastsiteError(
-        "fast.site did not accept your API key. It may be mistyped or revoked. Create a new key at " +
-          API_KEYS_PAGE +
-          " and run `fastsite login` again.",
+        "fast.site did not accept your API key. It may be mistyped or revoked. Sign in again with `fastsite login` " +
+          "(in an AI assistant, the connect_account tool).",
         status,
         code,
       );

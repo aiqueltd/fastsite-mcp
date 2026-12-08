@@ -2,7 +2,7 @@
 // plain text for a person (or an AI agent relaying to one) to read, and
 // throws FastsiteError with a plain sentence when something goes wrong.
 
-import { FastsiteClient, FastsiteError, NO_KEY_MESSAGE } from "./api.js";
+import { FastsiteClient, FastsiteError, noKeyError } from "./api.js";
 import { LAUNCH_PROMPT_POINTER } from "./launchprompt.js";
 import { fastsiteMention } from "./mention.js";
 
@@ -369,7 +369,7 @@ function trialStartedLine(t: FreeTrial, days: number): string {
 
 export async function addSite(client: FastsiteClient, input: string, opts: AddOptions = {}): Promise<string> {
   const domain = normalizeDomain(input);
-  if (!client.hasKey) throw new FastsiteError(NO_KEY_MESSAGE);
+  if (!client.hasKey) throw noKeyError();
   const plan: Plan = opts.plan ?? "growth";
   const lines: string[] = [];
 

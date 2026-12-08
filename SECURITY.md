@@ -12,7 +12,7 @@ Include what you found, how to reproduce it, and the version (`fastsite --versio
 ## In scope
 
 - This package: the CLI and MCP server code in this repository.
-- How it handles your API key: storage in `~/.config/fastsite/config.json` (file mode 0600), the `FASTSITE_API_KEY` variable, and sending it only to the configured API.
+- How it handles your API key: the browser sign-in (`fastsite login`, `connect_account`), storage in `~/.config/fastsite/config.json` (file mode 0600), the `FASTSITE_API_KEY` variable, and sending it only to the configured API.
 - Anything in the tool output that could leak a secret, or that makes an AI assistant take an action the user did not ask for.
 - Dependency issues that affect this package in practice.
 
