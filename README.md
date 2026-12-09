@@ -79,6 +79,30 @@ Open **Cursor Settings → MCP → Add new global MCP server** (this edits `~/.c
 }
 ```
 
+### VS Code
+
+For GitHub Copilot in agent mode, run:
+
+```sh
+code --add-mcp '{"name":"fastsite","type":"stdio","command":"npx","args":["-y","fastsite-mcp","mcp"]}'
+```
+
+### Codex
+
+```sh
+codex mcp add fastsite -- npx -y fastsite-mcp mcp
+```
+
+### Claude Desktop, Gemini CLI and others
+
+These read the same configuration as Cursor (the `mcpServers` block above):
+
+- **Claude Desktop:** Settings → Developer → Edit Config, then quit and reopen the app.
+- **Gemini CLI:** `~/.gemini/settings.json`.
+- **Any other assistant that runs local MCP servers:** add the block where it keeps its servers.
+
+Start a new session after adding the server: assistants load new servers when a session starts.
+
 ### Command line
 
 The npm package is `fastsite-mcp`; the command it installs is `fastsite`.
