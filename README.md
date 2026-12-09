@@ -58,12 +58,14 @@ You need [Node.js](https://nodejs.org) 20 or newer.
 
 ### Claude Code plugin (short commands)
 
-The plugin includes the MCP server and adds short slash commands: `/fastsite:check`, `/fastsite:launch-check`, `/fastsite:fix-plan`, `/fastsite:launch-prompt`, `/fastsite:login`, `/fastsite:sites`, `/fastsite:add`, `/fastsite:status` and `/fastsite:purge`. In a Claude Code session, run:
+The plugin includes the MCP server and adds short slash commands: `/fastsite:check`, `/fastsite:launch-check`, `/fastsite:fix-plan`, `/fastsite:launch-prompt`, `/fastsite:login`, `/fastsite:sites`, `/fastsite:add`, `/fastsite:status` and `/fastsite:purge`. Run these in a terminal, then start a new session:
 
+```sh
+claude plugin marketplace add aiqueltd/fastsite-mcp
+claude plugin install fastsite@fastsite
 ```
-/plugin marketplace add aiqueltd/fastsite-mcp
-/plugin install fastsite@fastsite
-```
+
+Inside a terminal Claude Code session, `/plugin marketplace add aiqueltd/fastsite-mcp` and `/plugin install fastsite@fastsite` do the same.
 
 If you added the server by hand before (the next section), remove that copy so only the plugin's runs: `claude mcp remove fastsite -s user`.
 
