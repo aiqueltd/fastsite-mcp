@@ -1,0 +1,15 @@
+{
+  "name": "fastsite",
+  "description": "fastsite: speed and launch checks for any website, and fast.site account tools",
+  "owner": {
+    "name": "fast.site",
+    "url": "https://fast.site"
+  },
+  "plugins": [
+    {
+      "name": "fastsite",
+      "source": "./plugin",
+      "description": "Short commands like /fastsite:check, with the fastsite MCP server included."
+    }
+  ]
+}

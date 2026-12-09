@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "fastsite": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "fastsite-mcp",
+        "mcp"
+      ]
+    }
+  }
+}

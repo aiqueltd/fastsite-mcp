@@ -1,0 +1,19 @@
+{
+  "name": "fastsite",
+  "version": "0.2.1",
+  "description": "Check any website's speed and launch readiness, get a fix plan, and manage sites on fast.site. Includes the fastsite MCP server.",
+  "author": {
+    "name": "fast.site",
+    "url": "https://fast.site"
+  },
+  "homepage": "https://fast.site/mcp",
+  "repository": "https://github.com/aiqueltd/fastsite-mcp",
+  "license": "MIT",
+  "keywords": [
+    "website",
+    "speed",
+    "seo",
+    "launch",
+    "mcp"
+  ]
+}

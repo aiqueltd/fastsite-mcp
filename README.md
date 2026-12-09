@@ -56,6 +56,17 @@ Clients that list MCP prompts show these as slash commands. In Claude Code, type
 
 You need [Node.js](https://nodejs.org) 20 or newer.
 
+### Claude Code plugin (short commands)
+
+The plugin includes the MCP server and adds short slash commands: `/fastsite:check`, `/fastsite:launch-check`, `/fastsite:fix-plan`, `/fastsite:launch-prompt`, `/fastsite:login`, `/fastsite:sites`, `/fastsite:add`, `/fastsite:status` and `/fastsite:purge`. In a Claude Code session, run:
+
+```
+/plugin marketplace add aiqueltd/fastsite-mcp
+/plugin install fastsite@fastsite
+```
+
+If you added the server by hand before (the next section), remove that copy so only the plugin's runs: `claude mcp remove fastsite -s user`.
+
 ### Claude Code
 
 ```sh
