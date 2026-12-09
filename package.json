@@ -1,6 +1,6 @@
 {
   "name": "fastsite-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MCP server and CLI that checks a website's speed and launch readiness (SEO, crawlers, exposed keys) and plans code fixes; plus fast.site account tools.",
   "keywords": [
     "mcp",

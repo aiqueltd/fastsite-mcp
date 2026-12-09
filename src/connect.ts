@@ -16,6 +16,8 @@ export interface SignIn {
   /** Epoch ms after which the request is gone. */
   expiresAt: number;
   intervalMs: number;
+  /** The name the new API key gets in the dashboard's Settings, API keys. */
+  keyName: string;
 }
 
 interface StartResponse {
@@ -51,7 +53,14 @@ export async function startSignIn(client: FastsiteClient, apiUrl: string): Promi
   const verificationUrl = checkVerificationUrl(String(res.verification_url ?? ""), apiUrl, userCode);
   const expiresIn = Math.min(Math.max(Number(res.expires_in) || 600, 1), MAX_EXPIRES_S);
   const interval = Math.max((Number(res.interval) || 5) * 1000, MIN_INTERVAL_MS);
-  return { deviceCode, userCode, verificationUrl, expiresAt: Date.now() + expiresIn * 1000, intervalMs: interval };
+  return {
+    deviceCode,
+    userCode,
+    verificationUrl,
+    expiresAt: Date.now() + expiresIn * 1000,
+    intervalMs: interval,
+    keyName: device ? `${CLIENT_NAME} on ${device}` : CLIENT_NAME,
+  };
 }
 
 const PROD_HOSTS = ["fast.site", "www.fast.site"];

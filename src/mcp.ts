@@ -210,13 +210,68 @@ export function buildServer(): McpServer {
     },
   );
 
+  // Prompts. Clients that list MCP prompts show them as slash commands
+  // (Claude Code: /mcp__fastsite__check and so on). Each one is a short
+  // request that names the tool to use; the names follow the CLI commands.
+  const said = (v: string | undefined): string | undefined => {
+    const t = (v ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    return t === "" ? undefined : t;
+  };
+  const SITE = "this project's live site (if the project does not show its public address, ask me for it in one line)";
+  const DOMAIN_ASK = "If I have not named a domain, list my sites and ask me which one.";
+  const urlPromptArg = z.string().optional().describe("The site's address, like https://mysite.com or mysite.com.");
+  const domainPromptArg = z.string().optional().describe("The site's domain, like mysite.com.");
+  const userMessage = (text: string) => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text } }] });
+
+  server.registerPrompt(
+    "check",
+    {
+      title: "Speed check",
+      description: "Speed, SEO and accessibility scores for a website, and what slows it down. No account needed.",
+      argsSchema: { url: urlPromptArg },
+    },
+    ({ url }) =>
+      userMessage(
+        `Check the speed of ${said(url) ?? SITE} with the fastsite check_site tool. ` +
+          "Give me the scores and the three changes that would help most, in plain words.",
+      ),
+  );
+
+  server.registerPrompt(
+    "launch_check",
+    {
+      title: "Launch check",
+      description: "Is the site ready for search engines and AI assistants? Failures first, each with a fix. No account needed.",
+      argsSchema: { url: urlPromptArg },
+    },
+    ({ url }) =>
+      userMessage(
+        `Run the fastsite launch_check tool on ${said(url) ?? SITE}. ` +
+          "Show me what failed and what to do about each point, then what passed in one line.",
+      ),
+  );
+
+  server.registerPrompt(
+    "fix_plan",
+    {
+      title: "Fix plan",
+      description: "Both checks, turned into an ordered list of code changes for this project. No account needed.",
+      argsSchema: { url: urlPromptArg },
+    },
+    ({ url }) =>
+      userMessage(
+        `Make a fix plan for ${said(url) ?? SITE} with the fastsite fix_plan tool. ` +
+          "Detect the stack from this project first. Show me the plan and wait for my go-ahead before you change any file.",
+      ),
+  );
+
   server.registerPrompt(
     "launch_prompt",
     {
       title: "Launch prompt for an AI site builder",
       description:
-        "A message to paste into an AI site builder such as Lovable or Bolt so it prepares the site for launch: " +
-        "titles, link previews, sitemap and robots.txt, real links, images, the 404 page and exposed secret keys.",
+        "A message to copy into an AI site builder such as Lovable or Bolt so it prepares the site for launch. " +
+        "It is shown for you to copy, not carried out here.",
       argsSchema: { url: launchUrlArg },
     },
     ({ url }) => {
@@ -226,11 +281,81 @@ export function buildServer(): McpServer {
       } catch (err) {
         throw new McpError(ErrorCode.InvalidParams, err instanceof Error ? err.message : "Invalid url.");
       }
-      return {
-        description: "Paste this message into the AI site builder's chat.",
-        messages: [{ role: "user", content: { type: "text", text } }],
-      };
+      const filled = said(url) !== undefined;
+      return userMessage(
+        "Show me the message below in one code block, word for word, so I can copy it into my AI site builder (Lovable, Bolt or similar). " +
+          "Do not carry it out yourself, do not change any file and do not ask me anything. " +
+          (filled
+            ? ""
+            : "Its first line holds the placeholder address https://www.example.com: after the code block, tell me in one line to replace it with my own address. ") +
+          "\n\n" +
+          text,
+      );
     },
+  );
+
+  server.registerPrompt(
+    "login",
+    {
+      title: "Connect your fast.site account",
+      description: "Sign in to fast.site through the browser so the account commands work.",
+    },
+    () =>
+      userMessage(
+        "Connect my fast.site account with the fastsite connect_account tool. Show me the link and the code it returns.",
+      ),
+  );
+
+  server.registerPrompt(
+    "sites",
+    { title: "Your sites", description: "The sites in your fast.site account and whether each one is live." },
+    () => userMessage("List my fast.site sites with the fastsite list_sites tool."),
+  );
+
+  server.registerPrompt(
+    "add",
+    {
+      title: "Add a site",
+      description: "Add a domain to your fast.site account and get the DNS change to make.",
+      argsSchema: { domain: domainPromptArg },
+    },
+    ({ domain }) =>
+      userMessage(
+        (said(domain)
+          ? `Add ${said(domain)} to my fast.site account with the fastsite add_site tool. `
+          : "I want to add a site to my fast.site account with the fastsite add_site tool. Ask me for the domain in one line first. ") +
+          "If it answers with a free trial offer, show me the offer and ask before you choose. Then show me the DNS change I need to make.",
+      ),
+  );
+
+  server.registerPrompt(
+    "status",
+    {
+      title: "Site status",
+      description: "Does the domain point to fast.site yet, and what is still missing?",
+      argsSchema: { domain: domainPromptArg },
+    },
+    ({ domain }) =>
+      userMessage(
+        said(domain)
+          ? `Check ${said(domain)} with the fastsite site_status tool and tell me what is still missing, if anything.`
+          : `Check a site of mine with the fastsite site_status tool and tell me what is still missing, if anything. ${DOMAIN_ASK}`,
+      ),
+  );
+
+  server.registerPrompt(
+    "purge",
+    {
+      title: "Clear the cache",
+      description: "Clear fast.site's cached copy of a site so visitors see the latest version.",
+      argsSchema: { domain: domainPromptArg },
+    },
+    ({ domain }) =>
+      userMessage(
+        said(domain)
+          ? `Clear the fast.site cache for ${said(domain)} with the fastsite purge_cache tool.`
+          : `Clear the fast.site cache for a site of mine with the fastsite purge_cache tool. ${DOMAIN_ASK}`,
+      ),
   );
 
   server.registerTool(

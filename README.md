@@ -11,7 +11,7 @@ An MCP server and command-line tool that checks a website's speed and launch rea
 | `check_site`   | `fastsite check <url>`                | Google PageSpeed lab scan: speed, SEO, accessibility and best-practice scores for mobile and desktop, and what holds the speed score down.                                                                                                          |
 | `launch_check` | `fastsite launch-check <url>`         | Reads the site the way a crawler without JavaScript does: HTTPS, text readable without JavaScript, title, description, link preview, sitemap, robots.txt, AI crawlers allowed, a real 404 for missing pages, no `noindex`, no secret keys in the page. |
 | `fix_plan`     | `fastsite fix-plan <url> [--stack s]` | Runs both checks and returns numbered code changes, most important first, with the files they usually live in for your stack.                                                                                                                      |
-| `launch_prompt` (tool and prompt) | `fastsite launch-prompt [url]` | A ready-made message to paste into an AI site builder such as Lovable or Bolt so it prepares the site for launch: titles, link previews, sitemap and robots.txt, real links, images, the 404 page and exposed secret keys. Works offline. If your assistant works in the site's code itself, use `fix_plan` instead. |
+| `launch_prompt` | `fastsite launch-prompt [url]` | A ready-made message to paste into an AI site builder such as Lovable or Bolt so it prepares the site for launch: titles, link previews, sitemap and robots.txt, real links, images, the 404 page and exposed secret keys. Works offline. If your assistant works in the site's code itself, use `fix_plan` instead. |
 
 #### Launch prompt for Lovable, Bolt and other AI builders
 
@@ -21,7 +21,7 @@ If your site lives in an AI site builder, get the launch prompt with your addres
 fastsite launch-prompt mysite.com
 ```
 
-In Claude Code or Cursor, ask *"Use fastsite to give me the launch prompt for mysite.com"*, or use the `launch_prompt` prompt in clients that list MCP prompts. Without an address the prompt keeps `https://www.example.com`; replace it with yours before pasting.
+In Claude Code or Cursor, ask *"Use fastsite to give me the launch prompt for mysite.com"*. Without an address the prompt keeps `https://www.example.com`; replace it with yours before pasting.
 
 ### With a fast.site account
 
@@ -34,6 +34,23 @@ In Claude Code or Cursor, ask *"Use fastsite to give me the launch prompt for my
 | `purge_cache`     | `fastsite purge <domain>`  | Clears fast.site's cached copy of a site, for example right after a deploy.     |
 
 fast.site keeps copies of your pages on servers close to your visitors, converts images to WebP on plans with image optimization, handles HTTPS, and filters attacks and spam bots while letting real visitors and search engines through. You point your domain at it; your hosting stays where it is.
+
+
+### Slash commands
+
+Clients that list MCP prompts show these as slash commands. In Claude Code, type `/` and pick one (they appear as `/mcp__fastsite__check` and so on). The address or domain is optional: leave it out and the assistant uses the project's site or asks.
+
+| Command              | What it does                                              |
+| -------------------- | --------------------------------------------------------- |
+| `check [url]`        | Speed check with the three changes that would help most.  |
+| `launch_check [url]` | Launch check: what failed, the fix for each, what passed. |
+| `fix_plan [url]`     | Ordered code changes for this project; waits for your OK. |
+| `launch_prompt [url]`| Shows the launch prompt for you to copy into a builder.   |
+| `login`              | Connects your fast.site account through the browser.      |
+| `sites`              | Lists your sites.                                         |
+| `add [domain]`       | Adds a site and shows the DNS change to make.             |
+| `status [domain]`    | Says what is still missing for a site.                    |
+| `purge [domain]`     | Clears a site's cache.                                    |
 
 ## Install
 

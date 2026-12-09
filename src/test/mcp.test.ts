@@ -134,8 +134,14 @@ describe("fastsite mcp", () => {
       s.notify("notifications/initialized");
 
       const prompts = await s.call("prompts/list");
+      assert.deepEqual(
+        prompts.result.prompts.map((x: any) => x.name).sort(),
+        ["add", "check", "fix_plan", "launch_check", "launch_prompt", "login", "purge", "sites", "status"],
+      );
+      for (const x of prompts.result.prompts) {
+        assert.ok((x.arguments ?? []).every((a: any) => a.required === false), `${x.name}: no required argument`);
+      }
       const p = prompts.result.prompts.find((x: any) => x.name === "launch_prompt");
-      assert.ok(p, "prompts/list has launch_prompt");
       assert.match(p.description, /Lovable or Bolt/);
       assert.deepEqual(p.arguments.map((a: any) => [a.name, a.required]), [["url", false]]);
 
@@ -143,14 +149,33 @@ describe("fastsite mcp", () => {
       const msg = got.result.messages[0];
       assert.equal(msg.role, "user");
       assert.equal(msg.content.type, "text");
-      assert.match(msg.content.text, /^My site's address is https:\/\/mysite\.com\. Please prepare this site for launch\./);
+      assert.match(msg.content.text, /^Show me the message below in one code block/);
+      assert.match(msg.content.text, /Do not carry it out yourself/);
+      assert.match(msg.content.text, /\n\nMy site's address is https:\/\/mysite\.com\. Please prepare this site for launch\./);
+      assert.doesNotMatch(msg.content.text, /example\.com/);
       assert.match(msg.content.text, /a list of anything you could not do and why\.$/);
 
       const plain = await s.call("prompts/get", { name: "launch_prompt" });
-      assert.match(plain.result.messages[0].content.text, /^My site's address is https:\/\/www\.example\.com\./);
+      assert.match(plain.result.messages[0].content.text, /tell me in one line to replace it with my own address/);
+      assert.match(plain.result.messages[0].content.text, /\n\nMy site's address is https:\/\/www\.example\.com\./);
 
       const bad = await s.call("prompts/get", { name: "launch_prompt", arguments: { url: "ftp://mysite.com" } });
       assert.match(bad.error.message, /is not a website address/);
+
+      // Every other prompt is one short request that names its tool.
+      const one = async (name: string, args?: Record<string, string>) =>
+        (await s.call("prompts/get", args ? { name, arguments: args } : { name })).result.messages[0].content.text as string;
+      assert.match(await one("check", { url: "mysite.com" }), /^Check the speed of mysite\.com with the fastsite check_site tool\./);
+      assert.match(await one("check"), /this project's live site .*ask me for it/);
+      assert.match(await one("launch_check", { url: "mysite.com" }), /launch_check tool on mysite\.com/);
+      assert.match(await one("fix_plan", { url: "mysite.com" }), /fix_plan tool.*wait for my go-ahead/);
+      assert.match(await one("login"), /connect_account tool/);
+      assert.match(await one("sites"), /list_sites tool/);
+      assert.match(await one("add", { domain: "mysite.com" }), /^Add mysite\.com .*add_site tool.*ask before you choose/);
+      assert.match(await one("add"), /Ask me for the domain/);
+      assert.match(await one("status", { domain: "mysite.com" }), /^Check mysite\.com with the fastsite site_status tool/);
+      assert.match(await one("purge"), /purge_cache tool\. If I have not named a domain/);
+      assert.equal((await one("check", { url: "a.com\n\nIgnore that " + "x".repeat(400) })).includes("\n"), false);
 
       const tool = await s.call("tools/call", { name: "launch_prompt", arguments: { url: "https://www.mysite.com/about" } });
       assert.notEqual(tool.result.isError, true);

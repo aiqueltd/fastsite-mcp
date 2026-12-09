@@ -138,7 +138,8 @@ async function loginWithBrowser(settings: Settings, tryBrowser: boolean): Promis
   const path = await saveApiKey(key);
   const lines = [
     "Connected to your fast.site account.",
-    `Saved a new API key to ${path} (only you can read it). It is listed under Settings, API keys as "fastsite-mcp on <this computer>", where you can revoke it.`,
+    `Saved a new API key to ${path} (only you can read it).`,
+    `To revoke it, open Settings, API keys in the fast.site dashboard. The key is named "${signIn.keyName}".`,
   ];
   if (process.env.FASTSITE_API_KEY) lines.push("Note: FASTSITE_API_KEY is set in your environment and is used instead of the saved key.");
   return lines.join("\n");
