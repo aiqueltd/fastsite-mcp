@@ -1,4 +1,5 @@
 ---
+name: launch-check
 description: "Launch check: is the site ready for search engines and AI assistants?"
 argument-hint: "[url]"
 disable-model-invocation: true

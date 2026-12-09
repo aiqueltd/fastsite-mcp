@@ -1,4 +1,5 @@
 ---
+name: add
 description: "Add a site to fast.site and get the DNS change to make"
 argument-hint: "[domain]"
 disable-model-invocation: true

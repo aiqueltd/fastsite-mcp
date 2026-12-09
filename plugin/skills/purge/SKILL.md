@@ -1,4 +1,5 @@
 ---
+name: purge
 description: "Clear fast.site's cached copy of a site"
 argument-hint: "[domain]"
 disable-model-invocation: true

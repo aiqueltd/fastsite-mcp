@@ -1,4 +1,5 @@
 ---
+name: fix-plan
 description: "Fix plan: both checks as ordered code changes for this project"
 argument-hint: "[url]"
 disable-model-invocation: true

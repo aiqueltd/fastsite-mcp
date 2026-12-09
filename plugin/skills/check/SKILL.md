@@ -1,4 +1,5 @@
 ---
+name: check
 description: "Speed check: scores for a website and the changes that help most"
 argument-hint: "[url]"
 disable-model-invocation: true

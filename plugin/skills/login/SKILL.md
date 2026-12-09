@@ -1,4 +1,5 @@
 ---
+name: login
 description: "Connect your fast.site account through the browser"
 disable-model-invocation: true
 ---

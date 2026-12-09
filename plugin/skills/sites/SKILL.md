@@ -1,4 +1,5 @@
 ---
+name: sites
 description: "List the sites in your fast.site account"
 disable-model-invocation: true
 ---

@@ -102,9 +102,14 @@ code --add-mcp '{"name":"fastsite","type":"stdio","command":"npx","args":["-y","
 
 ### Codex
 
+Codex reads the same plugin. It includes the MCP server:
+
 ```sh
-codex mcp add fastsite -- npx -y fastsite-mcp mcp
+codex plugin marketplace add aiqueltd/fastsite-mcp
+codex plugin add fastsite@fastsite
 ```
+
+For the server alone: `codex mcp add fastsite -- npx -y fastsite-mcp mcp`.
 
 ### Claude Desktop, Gemini CLI and others
 

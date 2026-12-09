@@ -1,4 +1,5 @@
 ---
+name: launch-prompt
 description: "Launch prompt to copy into an AI site builder such as Lovable or Bolt"
 argument-hint: "[url]"
 disable-model-invocation: true

@@ -40,7 +40,8 @@ describe("Claude Code plugin", () => {
       const path = join(root, "plugin/skills", name, "SKILL.md");
       assert.ok(existsSync(path), name);
       const text = readFileSync(path, "utf8");
-      assert.match(text, /^---\ndescription: ".+"\n/, `${name}: description`);
+      // name and description: the fields every assistant that reads skills needs (Codex, VS Code).
+      assert.ok(text.startsWith(`---\nname: ${name}\ndescription: "`), `${name}: name and description`);
       assert.match(text, /\ndisable-model-invocation: true\n---\n/, `${name}: only runs when typed`);
       assert.match(text, new RegExp(`the fastsite ${tool} tool`), `${name}: names ${tool}`);
       // No allowed-tools: the tool's full name differs between the plugin's server and one added by hand.
